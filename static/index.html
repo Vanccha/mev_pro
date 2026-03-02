@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="tr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SUBÜ Mevzuat Asistanı</title>
+    <meta name="description" content="Sakarya Uygulamalı Bilimler Üniversitesi mevzuat soru-cevap sistemi">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        *,
+        *::before,
+        *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        :root {
+            --bg-primary: #0a0a1a;
+            --bg-secondary: #111128;
+            --bg-card: rgba(255, 255, 255, 0.04);
+            --bg-input: rgba(255, 255, 255, 0.06);
+            --accent: #e94560;
+            --accent-dark: #c23152;
+            --accent-glow: rgba(233, 69, 96, 0.15);
+            --blue-deep: #0f3460;
+            --blue-mid: #16213e;
+            --text-primary: #e8eaed;
+            --text-secondary: #a8b2d1;
+            --text-muted: #6b7394;
+            --border: rgba(255, 255, 255, 0.08);
+            --border-focus: rgba(233, 69, 96, 0.4);
+            --success: #4caf50;
+            --warning: #ff9800;
+            --radius: 12px;
+            --sidebar-width: 300px;
+            --transition: 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            display: flex;
+            overflow: hidden;
+        }
+
+        /* ─── SIDEBAR ─── */
+        .sidebar {
+            width: var(--sidebar-width);
+            min-width: var(--sidebar-width);
+            background: var(--bg-secondary);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            padding: 1.5rem 1.2rem;
+            gap: 1rem;
+            overflow-y: auto;
+            transition: transform var(--transition);
+        }
+
+        .sidebar-title {
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .status-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 0.7rem 0.9rem;
+            font-size: 0.82rem;
+            color: var(--text-secondary);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        .status-dot.ok {
+            background: var(--success);
+            box-shadow: 0 0 6px var(--success);
+        }
+
+        .status-dot.warn {
+            background: var(--warning);
+            box-shadow: 0 0 6px var(--warning);
+        }
+
+        .status-dot.err {
+            background: var(--accent);
+            box-shadow: 0 0 6px var(--accent);
+        }
+
+        .sidebar-btn {
+            width: 100%;
+            padding: 0.7rem 1rem;
+            border: none;
+            border-radius: 8px;
+            font-family: inherit;
+            font-size: 0.85rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all var(--transition);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--accent), var(--accent-dark));
+            color: #fff;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 16px rgba(233, 69, 96, 0.35);
+        }
+
+        .btn-primary:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .slider-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.3rem;
+        }
+
+        .slider-group label {
+            font-size: 0.78rem;
+            color: var(--text-muted);
+        }
+
+        .slider-group input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 4px;
+            background: var(--border);
+            border-radius: 2px;
+            outline: none;
+        }
+
+        .slider-group input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 14px;
+            height: 14px;
+            background: var(--accent);
+            border-radius: 50%;
+            cursor: pointer;
+        }
+
+        .slider-value {
+            font-size: 0.75rem;
+            color: var(--accent);
+            font-weight: 500;
+            text-align: right;
+        }
+
+        .toggle-group {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 0.82rem;
+            color: var(--text-secondary);
+        }
+
+        .toggle {
+            position: relative;
+            width: 40px;
+            height: 22px;
+            background: var(--border);
+            border-radius: 11px;
+            cursor: pointer;
+            transition: background var(--transition);
+        }
+
+        .toggle.active {
+            background: var(--accent);
+        }
+
+        .toggle::after {
+            content: '';
+            position: absolute;
+            top: 3px;
+            left: 3px;
+            width: 16px;
+            height: 16px;
+            background: #fff;
+            border-radius: 50%;
+            transition: transform var(--transition);
+        }
+
+        .toggle.active::after {
+            transform: translateX(18px);
+        }
+
+        .sidebar-footer {
+            margin-top: auto;
+            text-align: center;
+            font-size: 0.7rem;
+            color: var(--text-muted);
+            line-height: 1.5;
+            border-top: 1px solid var(--border);
+            padding-top: 1rem;
+        }
+
+        /* ─── MAIN ─── */
+        .main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #1a1a2e 0%, var(--blue-mid) 50%, var(--blue-deep) 100%);
+            padding: 1.2rem 2rem;
+            border-bottom: 1px solid var(--border);
+            flex-shrink: 0;
+        }
+
+        .header h1 {
+            color: var(--accent);
+            font-size: 1.5rem;
+            font-weight: 700;
+        }
+
+        .header p {
+            color: var(--text-secondary);
+            font-size: 0.85rem;
+            margin-top: 0.2rem;
+        }
+
+        /* ─── MESSAGES ─── */
+        .messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 1.5rem 2rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            min-height: 0;
+        }
+
+        .msg {
+            max-width: 85%;
+            padding: 1rem 1.2rem;
+            border-radius: var(--radius);
+            font-size: 0.9rem;
+            line-height: 1.6;
+            animation: fadeIn 0.3s ease;
+            word-wrap: break-word;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(8px);
+            }
+
+            to {
+                opacity: 1;
+                transform: none;
+            }
+        }
+
+        .msg.user {
+            align-self: flex-end;
+            background: linear-gradient(135deg, var(--accent), var(--accent-dark));
+            color: #fff;
+            border-bottom-right-radius: 4px;
+        }
+
+        .msg.assistant {
+            align-self: flex-start;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            color: var(--text-primary);
+            border-bottom-left-radius: 4px;
+        }
+
+        .msg-sources {
+            margin-top: 0.6rem;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 3px 10px;
+            border-radius: 20px;
+            font-size: 0.7rem;
+            font-weight: 500;
+        }
+
+        .badge-source {
+            background: linear-gradient(135deg, var(--accent), var(--accent-dark));
+            color: #fff;
+        }
+
+        .badge-meta {
+            background: linear-gradient(135deg, var(--blue-deep), var(--blue-mid));
+            color: var(--text-secondary);
+            border: 1px solid var(--border);
+        }
+
+        .msg-elapsed {
+            margin-top: 0.4rem;
+            font-size: 0.7rem;
+            color: var(--text-muted);
+        }
+
+        .debug-box {
+            margin-top: 0.6rem;
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(233, 69, 96, 0.2);
+            border-radius: 8px;
+            padding: 0.7rem;
+            font-family: 'Consolas', monospace;
+            font-size: 0.72rem;
+            color: var(--text-secondary);
+            white-space: pre-wrap;
+        }
+
+        .welcome {
+            text-align: center;
+            color: var(--text-muted);
+            margin: auto;
+            max-width: 400px;
+        }
+
+        .welcome-icon {
+            font-size: 3rem;
+            margin-bottom: 0.8rem;
+        }
+
+        .welcome h3 {
+            color: var(--text-secondary);
+            font-size: 1.1rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .welcome p {
+            font-size: 0.85rem;
+            line-height: 1.6;
+        }
+
+        /* ─── TYPING INDICATOR ─── */
+        .typing {
+            display: none;
+            align-self: flex-start;
+            padding: 1rem 1.2rem;
+        }
+
+        .typing.active {
+            display: flex;
+        }
+
+        .typing-dots {
+            display: flex;
+            gap: 4px;
+            align-items: center;
+        }
+
+        .typing-dots span {
+            width: 8px;
+            height: 8px;
+            background: var(--text-muted);
+            border-radius: 50%;
+            animation: bounce 1.4s infinite ease-in-out both;
+        }
+
+        .typing-dots span:nth-child(1) {
+            animation-delay: -0.32s;
+        }
+
+        .typing-dots span:nth-child(2) {
+            animation-delay: -0.16s;
+        }
+
+        @keyframes bounce {
+
+            0%,
+            80%,
+            100% {
+                transform: scale(0.6);
+                opacity: 0.4;
+            }
+
+            40% {
+                transform: scale(1);
+                opacity: 1;
+            }
+        }
+
+        /* ─── INPUT ─── */
+        .input-area {
+            padding: 1rem 2rem 1.2rem;
+            border-top: 1px solid var(--border);
+            background: var(--bg-secondary);
+            flex-shrink: 0;
+        }
+
+        .input-wrap {
+            display: flex;
+            gap: 0.6rem;
+            align-items: center;
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 0.5rem 0.5rem 0.5rem 1rem;
+            transition: border-color var(--transition);
+        }
+
+        .input-wrap:focus-within {
+            border-color: var(--border-focus);
+        }
+
+        #chatInput {
+            flex: 1;
+            background: transparent;
+            border: none;
+            outline: none;
+            color: var(--text-primary);
+            font-family: inherit;
+            font-size: 0.9rem;
+            resize: none;
+            max-height: 120px;
+            line-height: 1.5;
+        }
+
+        #chatInput::placeholder {
+            color: var(--text-muted);
+        }
+
+        #sendBtn {
+            width: 40px;
+            height: 40px;
+            border: none;
+            border-radius: 10px;
+            background: linear-gradient(135deg, var(--accent), var(--accent-dark));
+            color: #fff;
+            font-size: 1.1rem;
+            cursor: pointer;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all var(--transition);
+        }
+
+        #sendBtn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 2px 12px rgba(233, 69, 96, 0.4);
+        }
+
+        #sendBtn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        /* ─── RESPONSIVE ─── */
+        .menu-toggle {
+            display: none;
+            position: fixed;
+            top: 0.8rem;
+            left: 0.8rem;
+            z-index: 100;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            color: var(--text-primary);
+            font-size: 1.3rem;
+            width: 38px;
+            height: 38px;
+            border-radius: 8px;
+            cursor: pointer;
+            align-items: center;
+            justify-content: center;
+        }
+
+        @media (max-width: 768px) {
+            .menu-toggle {
+                display: flex;
+            }
+
+            .sidebar {
+                position: fixed;
+                top: 0;
+                left: 0;
+                bottom: 0;
+                z-index: 99;
+                transform: translateX(-100%);
+            }
+
+            .sidebar.open {
+                transform: translateX(0);
+            }
+
+            .header {
+                padding-left: 3.5rem;
+            }
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 3px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+    </style>
+</head>
+
+<body>
+    <button class="menu-toggle" id="menuToggle" aria-label="Menü">☰</button>
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-title">⚙️ Sistem Durumu</div>
+
+        <div class="status-card" id="statusOllama">
+            <span class="status-dot warn"></span>
+            <span>Kontrol ediliyor...</span>
+        </div>
+
+        <div class="status-card" id="statusPdf">
+            <span class="status-dot warn"></span>
+            <span>PDF: —</span>
+        </div>
+
+        <div class="status-card" id="statusDb">
+            <span class="status-dot warn"></span>
+            <span>Veritabanı: —</span>
+        </div>
+
+        <button class="sidebar-btn btn-primary" id="rebuildBtn" onclick="rebuildDatabase()">
+            🏗️ Veritabanı Oluştur
+        </button>
+        <div id="rebuildStatus" style="font-size:0.75rem;color:var(--text-muted);display:none;"></div>
+
+        <hr style="border:none;border-top:1px solid var(--border);">
+
+        <div class="slider-group">
+            <label>🎯 Benzerlik Eşiği</label>
+            <input type="range" id="thresholdSlider" min="0" max="1" step="0.05" value="0">
+            <div class="slider-value" id="thresholdValue">0.00</div>
+        </div>
+
+        <div class="toggle-group">
+            <span>🐛 Debug Modu</span>
+            <div class="toggle" id="debugToggle" onclick="toggleDebug()"></div>
+        </div>
+
+        <div class="sidebar-footer">
+            SUBÜ Mevzuat Asistanı v2.0<br>
+            FastAPI + Qwen2.5 + ChromaDB<br>
+            🔒 Tamamen Yerel Çalışır
+        </div>
+    </aside>
+
+    <!-- MAIN -->
+    <main class="main">
+        <div class="header">
+            <h1>🏛️ SUBÜ Mevzuat Asistanı</h1>
+            <p>Sakarya Uygulamalı Bilimler Üniversitesi — Yerel Mevzuat Soru-Cevap Sistemi</p>
+        </div>
+
+        <div class="messages" id="messages">
+            <div class="welcome" id="welcome">
+                <div class="welcome-icon">🏛️</div>
+                <h3>Mevzuat Asistanına Hoş Geldiniz</h3>
+                <p>SUBÜ mevzuatları hakkında sorularınızı sorabilirsiniz. Sistem, ilgili yönerge ve yönetmelikleri
+                    tarayarak size en doğru cevabı verecektir.</p>
+            </div>
+            <div class="msg typing" id="typingIndicator">
+                <div class="typing-dots">
+                    <span></span><span></span><span></span>
+                </div>
+            </div>
+        </div>
+
+        <div class="input-area">
+            <div class="input-wrap">
+                <textarea id="chatInput" placeholder="Mevzuat hakkında sorunuzu yazın..." rows="1"
+                    onkeydown="handleKey(event)"></textarea>
+                <button id="sendBtn" onclick="sendMessage()" aria-label="Gönder">➤</button>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // ── State ──
+        let debugMode = false;
+        let isLoading = false;
+
+        // ── DOM ──
+        const messagesEl = document.getElementById('messages');
+        const welcomeEl = document.getElementById('welcome');
+        const inputEl = document.getElementById('chatInput');
+        const sendBtn = document.getElementById('sendBtn');
+        const typingEl = document.getElementById('typingIndicator');
+        const thresholdEl = document.getElementById('thresholdSlider');
+        const thresholdVal = document.getElementById('thresholdValue');
+        const menuToggle = document.getElementById('menuToggle');
+        const sidebar = document.getElementById('sidebar');
+
+        // ── Threshold slider ──
+        thresholdEl.addEventListener('input', () => {
+            thresholdVal.textContent = parseFloat(thresholdEl.value).toFixed(2);
+        });
+
+        // ── Mobile menu ──
+        menuToggle.addEventListener('click', () => sidebar.classList.toggle('open'));
+
+        // ── Debug toggle ──
+        function toggleDebug() {
+            debugMode = !debugMode;
+            document.getElementById('debugToggle').classList.toggle('active', debugMode);
+        }
+
+        // ── Auto-resize input ──
+        inputEl.addEventListener('input', () => {
+            inputEl.style.height = 'auto';
+            inputEl.style.height = Math.min(inputEl.scrollHeight, 120) + 'px';
+        });
+
+        // ── Keyboard ──
+        function handleKey(e) {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                sendMessage();
+            }
+        }
+
+        // ── Health check ──
+        async function checkHealth() {
+            try {
+                const r = await fetch('/api/health');
+                const d = await r.json();
+                updateStatus('statusOllama', d.ollama_ok, d.ollama_ok
+                    ? `✅ ${d.llm_model} hazır`
+                    : `❌ ${d.ollama_message}`);
+                updateStatus('statusPdf', d.pdf_count > 0, `📄 PDF: ${d.pdf_count}`);
+                updateStatus('statusDb', d.db_ready, d.db_ready
+                    ? `💾 Veritabanı: ✅ ${d.collection_count} indeks`
+                    : '💾 Veritabanı: ⚠️ Oluşturulmadı');
+                const rbtn = document.getElementById('rebuildBtn');
+                rbtn.textContent = d.db_ready ? '🔄 Veritabanını Yeniden Oluştur' : '🏗️ Veritabanı Oluştur';
+            } catch {
+                updateStatus('statusOllama', false, '❌ Sunucu bağlantısı yok');
+            }
+        }
+
+        function updateStatus(id, ok, text) {
+            const el = document.getElementById(id);
+            const dot = el.querySelector('.status-dot');
+            const span = el.querySelector('span:last-child');
+            dot.className = 'status-dot ' + (ok ? 'ok' : 'warn');
+            span.textContent = text;
+        }
+
+        // ── Rebuild ──
+        let progressInterval = null;
+
+        async function rebuildDatabase() {
+            const btn = document.getElementById('rebuildBtn');
+            const status = document.getElementById('rebuildStatus');
+            btn.disabled = true;
+            btn.textContent = '⏳ Oluşturuluyor...';
+            status.style.display = 'block';
+            status.style.color = 'var(--text-secondary)';
+            status.textContent = 'Başlatılıyor...';
+
+            // Poll progress every 500ms
+            progressInterval = setInterval(async () => {
+                try {
+                    const pr = await fetch('/api/rebuild-progress');
+                    const p = await pr.json();
+                    if (p.percent > 0) {
+                        status.textContent = `[${p.percent}%] ${p.detail}`;
+                    }
+                } catch { }
+            }, 500);
+
+            try {
+                const r = await fetch('/api/rebuild', { method: 'POST' });
+                let d;
+                try { d = await r.json(); } catch { d = { detail: await r.text() }; }
+
+                clearInterval(progressInterval);
+
+                if (d.success) {
+                    status.textContent = `✅ ${d.type_count} tür, ${d.total_chunks} chunk — ${d.elapsed_seconds}s`;
+                    status.style.color = 'var(--success)';
+                } else {
+                    status.textContent = `❌ ${d.message || d.detail}`;
+                    status.style.color = 'var(--accent)';
+                }
+            } catch (e) {
+                clearInterval(progressInterval);
+                status.textContent = `❌ Hata: ${e.message}`;
+                status.style.color = 'var(--accent)';
+            }
+
+            btn.disabled = false;
+            btn.textContent = '🔄 Veritabanını Yeniden Oluştur';
+            checkHealth();
+        }
+
+        // ── Send message ──
+        async function sendMessage() {
+            const text = inputEl.value.trim();
+            if (!text || isLoading) return;
+
+            welcomeEl.style.display = 'none';
+            addMessage('user', text);
+            inputEl.value = '';
+            inputEl.style.height = 'auto';
+            isLoading = true;
+            sendBtn.disabled = true;
+            messagesEl.appendChild(typingEl);
+            typingEl.classList.add('active');
+            messagesEl.scrollTop = messagesEl.scrollHeight;
+
+            try {
+                const r = await fetch('/api/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        message: text,
+                        similarity_threshold: parseFloat(thresholdEl.value),
+                        debug: debugMode,
+                    }),
+                });
+
+                if (!r.ok) {
+                    let errMsg;
+                    try {
+                        const err = await r.json();
+                        errMsg = err.detail || JSON.stringify(err);
+                    } catch {
+                        errMsg = await r.text();
+                    }
+                    addMessage('assistant', `⚠️ Hata: ${errMsg}`);
+                    return;
+                }
+
+                const d = await r.json();
+                addMessage('assistant', d.answer, d.sources, d.debug, d.elapsed_ms);
+            } catch (e) {
+                addMessage('assistant', `❌ Bağlantı hatası: ${e.message}`);
+            } finally {
+                isLoading = false;
+                sendBtn.disabled = false;
+                typingEl.classList.remove('active');
+            }
+        }
+
+        // ── Render message ──
+        function addMessage(role, text, sources, debug, elapsed) {
+            const el = document.createElement('div');
+            el.className = `msg ${role}`;
+
+            let html = escapeAndFormat(text);
+
+            if (sources && sources.length) {
+                html += '<div class="msg-sources">';
+                const seen = new Set();
+                for (const s of sources) {
+                    const key = s.source + '|' + s.madde_no;
+                    if (seen.has(key)) continue;
+                    seen.add(key);
+                    const short = s.source.length > 45 ? s.source.slice(0, 45) + '...' : s.source;
+                    html += `<span class="badge badge-source">${esc(short)}</span>`;
+                    if (s.madde_no) html += `<span class="badge badge-meta">${esc(s.madde_no)}</span>`;
+                    if (s.bolum) html += `<span class="badge badge-meta">${esc(s.bolum)}</span>`;
+                    if (s.type) html += `<span class="badge badge-meta">📂 ${esc(s.type)}</span>`;
+                }
+                html += '</div>';
+            }
+
+            if (elapsed) {
+                html += `<div class="msg-elapsed">⏱️ ${elapsed} ms</div>`;
+            }
+
+            if (debug && debugMode) {
+                html += `<div class="debug-box">${esc(JSON.stringify(debug, null, 2))}</div>`;
+            }
+
+            el.innerHTML = html;
+            messagesEl.insertBefore(el, typingEl);
+            messagesEl.scrollTop = messagesEl.scrollHeight;
+        }
+
+        function esc(s) {
+            const d = document.createElement('div');
+            d.textContent = s;
+            return d.innerHTML;
+        }
+
+        function escapeAndFormat(text) {
+            let safe = esc(text);
+            // Simple markdown-like formatting
+            safe = safe.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+            safe = safe.replace(/\n/g, '<br>');
+            return safe;
+        }
+
+        // ── Init ──
+        checkHealth();
+        setInterval(checkHealth, 30000);
+        inputEl.focus();
+    </script>
+</body>
+
+</html>
