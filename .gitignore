@@ -3,6 +3,8 @@ __pycache__/
 *.py[cod]
 *.pyo
 *.egg-info/
+dist/
+build/
 
 # Sanal ortam
 venv/
@@ -12,9 +14,14 @@ env/
 # RAG veritabanı (her makinede rebuild edilir)
 data/
 
+# Ortam değişkenleri (hassas bilgiler içerebilir)
+.env
+
 # IDE
 .vscode/
 .idea/
+*.swp
+*.swo
 
 # OS
 .DS_Store

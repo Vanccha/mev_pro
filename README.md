@@ -105,6 +105,12 @@ Bu sayede LLM, hiç eğitilmediği özel belgeler (SUBÜ yönergeleri) hakkında
 │                RAG ENGINE (rag_engine.py)                 │
 │                                                          │
 │  ┌────────────────────────────────────────────────┐      │
+│  │  QUERY REWRITING (Kısa sorguları genişlet)     │      │
+│  │  "staj süresi" → "Staj süresi ne kadardır..." │      │
+│  │  Cache: query_cache.json                       │      │
+│  └──────────────┬─────────────────────────────────┘      │
+│                 │                                        │
+│  ┌──────────────▼─────────────────────────────────┐      │
 │  │  ROUTER: Sorunun türünü tespit eder            │      │
 │  │  "staj süresi" → Staj indeksine yönlendir      │      │
 │  └──────────────┬─────────────────────────────────┘      │
@@ -116,13 +122,19 @@ Bu sayede LLM, hiç eğitilmediği özel belgeler (SUBÜ yönergeleri) hakkında
 │  │  │  Vector Search   │  │   BM25 Search     │     │      │
 │  │  │  (Anlam bazlı)   │  │ (Kelime bazlı)    │     │      │
 │  │  │  ChromaDB +      │  │ rank-bm25         │     │      │
-│  │  │  E5-small        │  │                   │     │      │
+│  │  │  BGE-M3          │  │                   │     │      │
 │  │  └────────┬─────────┘  └────────┬──────────┘     │      │
 │  │           └────────┬────────────┘                │      │
 │  │                    │ RRF (Reciprocal Rank Fusion) │      │
 │  │                    ▼                              │      │
 │  │           Birleştirilmiş Top-8 sonuç             │      │
 │  └──────────────────────────────────────────────────┘      │
+│                 │                                        │
+│  ┌──────────────▼─────────────────────────────────┐      │
+│  │  RERANKER (CrossEncoder)                        │      │
+│  │  BGE-reranker-v2-m3 ile skorlama                │      │
+│  │  Top-8 → En iyi 5 sonuç                        │      │
+│  └──────────────┬─────────────────────────────────┘      │
 │                 │                                        │
 │  ┌──────────────▼─────────────────────────────────┐      │
 │  │  LLM CEVAP ÜRETİMİ                             │      │
@@ -145,9 +157,11 @@ Bu sayede LLM, hiç eğitilmediği özel belgeler (SUBÜ yönergeleri) hakkında
 |---|---|
 | **FastAPI (Streamlit yerine)** | 100 eşzamanlı kullanıcı desteği, async yapı, production-grade |
 | **Qwen2.5:7b (3b yerine)** | Daha kaliteli Türkçe cevaplar, GPU ile hızlı |
-| **multilingual-e5-small (BGE-M3 yerine)** | ~120 MB vs ~2.3 GB — GPU/CPU'da çok daha hızlı, yeterli kalite |
-| **Reranker kaldırıldı** | CPU'da çok yavaştı (~1.1 GB RAM + ekstra gecikme), hybrid search yeterli |
+| **BAAI/bge-m3 (E5-small yerine)** | Daha yüksek kaliteli çok dilli embedding, 1024 boyutlu vektör |
+| **BGE-reranker-v2-m3** | Hybrid search sonuçlarını CrossEncoder ile yeniden skorlar, doğruluğu artırır |
+| **Query Rewriting + Cache** | Kısa sorguları LLM ile genişletir, aynı sorularda cache kullanır |
 | **Semaphore ile LLM kuyruk** | Aynı anda max 4 LLM çağrısı → sunucu çökmez |
+| **workers=1** | Tek process ile RAG state paylaşımı, GPU bellek optimizasyonu |
 
 ---
 
@@ -357,28 +371,37 @@ Bir kullanıcı "Staj kaç gün?" diye sorduğunda neler olur:
 1. HTTP İSTEĞİ
    Tarayıcı → POST /api/chat → FastAPI alır
 
-2. ROUTER
+2. QUERY REWRITING (Yeni!)
+   Kısa sorgu mu? (<5 kelime) → Ollama ile genişlet
+   "staj süresi" → "Staj süresi ne kadardır ve nerede yapılır?"
+   Cache kontrol: Aynı soru daha önce sorulmuş mu?
+
+3. ROUTER
    "staj" kelimesi tespit edildi → Staj indeksine yönlendir
 
-3. EMBEDDING
-   Soru → E5-small → "query: Staj kaç gün?" → [0.12, -0.34, ...] vektör
+4. EMBEDDING
+   Soru → BGE-M3 → [0.12, -0.34, ...] 1024 boyutlu vektör
 
-4. VECTOR SEARCH (ChromaDB)
+5. VECTOR SEARCH (ChromaDB)
    Soru vektörü vs kayıtlı vektörler → En benzer 8 chunk
 
-5. BM25 SEARCH
+6. BM25 SEARCH
    "staj kaç gün" kelimeleri → En alakalı 8 chunk
 
-6. RRF FUSION
+7. RRF FUSION
    Vektör + BM25 sonuçları birleştirilir → Top 8
 
-7. LLM CEVAP (Ollama/Qwen2.5:7b)
-   8 kaynak + soru → System Prompt ile → Türkçe cevap
+8. RERANKER (Yeni!)
+   BGE-reranker-v2-m3 ile (soru, chunk) çiftlerini skorla
+   Top 8 → En iyi 5 sonuç
 
-8. GÖSTER
-   "Madde 5'e göre, staj süresi 40 iş günüdür..."
-   + Kaynak badge'leri (hangi PDF'den, hangi maddeden)
-   + Süre bilgisi (ör: 23400 ms)
+9. LLM CEVAP (Ollama/Qwen2.5:7b)
+   5 kaynak + soru → System Prompt ile → Türkçe cevap
+
+10. GÖSTER
+    "Madde 5'e göre, staj süresi 40 iş günüdür..."
+    + Kaynak badge'leri (hangi PDF'den, hangi maddeden)
+    + Süre bilgisi (ör: 23400 ms)
 ```
 
 ---
@@ -386,35 +409,67 @@ Bir kullanıcı "Staj kaç gün?" diye sorduğunda neler olur:
 ## 📁 Dosya ve Klasör Yapısı
 
 ```
-Sunucu: /home/canerkulac/CANER/
-├── mevzuat/                    ← 103 PDF dosyası
-│   ├── KYS.YNG.001...pdf
-│   └── ...
+SUBUAGENT/
+├── README.md                    ← Bu dosya (ana dokümantasyon)
+├── requirements.txt             ← Python bağımlılıkları
+├── run.py                       ← Giriş noktası (python run.py)
+├── .env.example                 ← Örnek ortam değişkenleri
+├── .gitignore
 │
-└── SUBUAGENT/                  ← Proje klasörü
-    ├── main.py                 ← FastAPI backend (~402 satır)
-    │                             API endpoints, lifespan, concurrency
-    ├── rag_engine.py           ← RAG motoru (~832 satır)
-    │                             PDF parse, temizleme, markdown, embedding,
-    │                             search, LLM cevap üretimi
-    ├── requirements.txt        ← Python bağımlılıkları
-    ├── README.md               ← Bu dosya
-    ├── static/
-    │   └── index.html          ← Chat arayüzü (tek dosya frontend)
-    ├── venv/                   ← Python sanal ortamı
-    └── data/                   ← Otomatik oluşturulur (kalıcı RAG verisi)
-        ├── chroma_db/          ← Vektör veritabanı (ChromaDB)
-        ├── bm25_index.pkl      ← BM25 anahtar kelime indeksi
-        └── pdf_hashes.json     ← PDF değişiklik takibi
+├── app/                         ← Ana uygulama paketi
+│   ├── __init__.py
+│   ├── main.py                  ← FastAPI app, lifespan, middleware
+│   ├── config.py                ← Tüm sabitler, model adları, regex
+│   ├── models.py                ← Pydantic request/response modelleri
+│   ├── routes.py                ← API endpoint'leri
+│   ├── state.py                 ← Paylaşılan durum ve concurrency
+│   │
+│   ├── core/                    ← RAG motoru bileşenleri
+│   │   ├── pdf_parser.py        ← PDF okuma, OCR, metin temizleme
+│   │   ├── chunker.py           ← Madde bazlı metin bölme
+│   │   ├── embeddings.py        ← Embedding model (BGE-M3)
+│   │   ├── search.py            ← Vector + BM25 + Hybrid search
+│   │   ├── reranker.py          ← CrossEncoder reranker
+│   │   ├── router.py            ← Sorgu yönlendirme
+│   │   ├── llm.py               ← LLM cevap üretimi + query rewriting
+│   │   └── indexer.py           ← Index oluşturma ve yükleme
+│   │
+│   └── utils/                   ← Yardımcı fonksiyonlar
+│       └── helpers.py           ← Ollama check, hash, dosya analizi
+│
+├── static/                      ← Frontend
+│   └── index.html               ← Chat arayüzü
+│
+├── docs/                        ← Ek dokümantasyon
+│   ├── deployment.md            ← Sunucu deploy rehberi
+│   └── pipeline.md              ← Pipeline iyileştirmeleri
+│
+└── data/                        ← Otomatik oluşturulur (.gitignore'da)
+    ├── chroma_db/               ← Vektör veritabanı (ChromaDB)
+    ├── bm25_index.pkl           ← BM25 anahtar kelime indeksi
+    ├── pdf_hashes.json          ← PDF değişiklik takibi
+    └── query_cache.json         ← Query rewriting önbelleği
 ```
 
-### Dosyalar Ne İş Yapar?
+### Modüller Ne İş Yapar?
 
-| Dosya | Satır | Sorumluluk |
-|---|---|---|
-| `main.py` | ~402 | HTTP sunucu, API endpointleri (`/api/chat`, `/api/health`, `/api/rebuild`), concurrency yönetimi, static file serving |
-| `rag_engine.py` | ~830 | PDF okuma, temizleme, markdown dönüşüm, belge başlığı çıkarma, embedding hesaplama, ChromaDB + BM25 index oluşturma, hybrid search, LLM cevap üretimi |
-| `index.html` | ~843 | Chat arayüzü, sidebar (durum kontrolleri), responsive tasarım |
+| Modül | Sorumluluk |
+|---|---|
+| `app/main.py` | FastAPI uygulaması, lifespan, CORS middleware |
+| `app/config.py` | Tüm sabitler, model adları, regex pattern'ları, dizin yolları |
+| `app/models.py` | Pydantic request/response modelleri |
+| `app/routes.py` | API endpoint'leri (`/api/chat`, `/api/health`, `/api/rebuild`) |
+| `app/state.py` | Paylaşılan state, semaphore, HTTP client |
+| `app/core/pdf_parser.py` | PDF okuma, OCR, metin temizleme, markdown dönüşüm |
+| `app/core/chunker.py` | Madde bazlı metin bölme, fallback chunking |
+| `app/core/embeddings.py` | BGE-M3 embedding modeli (singleton) |
+| `app/core/search.py` | Vector, BM25 ve Hybrid search (RRF fusion) |
+| `app/core/reranker.py` | CrossEncoder reranker |
+| `app/core/router.py` | Sorgu türü tespiti ve doğru index'e yönlendirme |
+| `app/core/llm.py` | Query rewriting (cache) + LLM cevap üretimi |
+| `app/core/indexer.py` | ChromaDB/BM25 index oluşturma ve yükleme |
+| `app/utils/helpers.py` | Ollama bağlantı kontrolü, PDF hash, dosya adı analizi |
+| `static/index.html` | Chat arayüzü, sidebar, responsive tasarım |
 
 ---
 
@@ -472,7 +527,7 @@ ollama serve
 
 # 2. Uygulamayı başlatın
 cd "C:\Users\<KullanıcıAdınız>\Desktop\SUBUAGENT"
-python main.py
+python run.py
 ```
 
 Tarayıcıda açın: **Yerel:** `http://localhost:8000` | **Sunucu:** `http://10.80.0.175:8000`
@@ -700,6 +755,10 @@ Projede geçen teknik terimlerin açıklamaları:
 | **Hallüsinasyon** | LLM'in bilmediği şeyleri uydurması — RAG ile minimize edilir |
 | **Persistent** | Kalıcı — sunucu kapatılsa bile verilerin korunması |
 | **Hash (MD5)** | Dosyanın benzersiz parmak izi — değişiklik tespiti için kullanılır |
+| **Reranker** | İlk arama sonuçlarını CrossEncoder ile yeniden skorlayarak sıralayan model |
+| **CrossEncoder** | (soru, metin) çiftini birlikte değerlendiren derin öğrenme modeli |
+| **Query Rewriting** | Kısa/belirsiz sorguları LLM ile genişleterek arama kalitesini artırma tekniği |
+| **Query Cache** | Daha önce genişletilmiş sorguların JSON dosyasında saklanması |
 
 ---
 
@@ -712,8 +771,9 @@ Projede geçen teknik terimlerin açıklamaları:
 | Uvicorn | ≥0.32 | ASGI sunucu (FastAPI'yi çalıştırır) |
 | Ollama + Qwen2.5:7b | - | Yerel LLM (cevap üretimi, GPU destekli) |
 | ChromaDB | ≥0.5 | Vektör veritabanı (kalıcı) |
-| sentence-transformers | ≥2.7 | Embedding modeli yükleme |
-| intfloat/multilingual-e5-small | - | Çok dilli embedding modeli (~120 MB) |
+| sentence-transformers | ≥3.0 | Embedding + Reranker modeli yükleme |
+| BAAI/bge-m3 | - | Çok dilli embedding modeli (1024 boyut) |
+| BAAI/bge-reranker-v2-m3 | - | CrossEncoder reranker modeli |
 | rank-bm25 | ≥0.2 | BM25 anahtar kelime araması |
 | pdfplumber | ≥0.11 | PDF metin ve tablo çıkarma |
 | pytesseract | ≥0.3 | OCR (taranmış PDF'ler için) |
@@ -722,6 +782,6 @@ Projede geçen teknik terimlerin açıklamaları:
 
 ---
 
-*SUBÜ Mevzuat Asistanı v2.1 — FastAPI + Qwen2.5:7b + Hybrid Search + GPU — Tamamen yerel, gizlilik odaklı, Türkçe mevzuat soru-cevap sistemi.*
+*SUBÜ Mevzuat Asistanı v2.2 — FastAPI + Qwen2.5:7b + BGE-M3 + Reranker + Query Rewriting + Hybrid Search + GPU — Tamamen yerel, gizlilik odaklı, Türkçe mevzuat soru-cevap sistemi.*
 
-> **📌 Ek Dokümanlar:** Sunucu deploy rehberi için `README2.md`, PDF işleme iyileştirmeleri için `README3.md` dosyalarına bakınız.
+> **📌 Ek Dokümanlar:** Sunucu deploy rehberi için `docs/deployment.md`, PDF işleme iyileştirmeleri için `docs/pipeline.md` dosyalarına bakınız.

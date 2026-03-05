@@ -506,11 +506,15 @@ du -sh /home/canerkulac/CANER/*
 | **Toplam boyut** | ~25 MB |
 | **GPU** | NVIDIA RTX 5090 (32GB VRAM) |
 | **CUDA** | 12.8 / PyTorch 2.10.0+cu128 |
+| **Embedding model** | BAAI/bge-m3 |
 | **Embedding device** | CUDA (GPU) |
+| **Reranker** | BAAI/bge-reranker-v2-m3 (CPU) |
+| **Query Rewriting** | Ollama ile kısa sorgu genişletme + cache |
 | **LLM** | qwen2.5:7b (Ollama) |
+| **Workers** | 1 (tek process, GPU bellek optimizasyonu) |
 | **İşlenen PDF** | 103 |
 | **Oluşturulan chunk** | 2073 |
-| **Rebuild süresi** | 57.8 saniye |
+| **Rebuild süresi** | ~90 saniye |
 | **Erişim URL** | `http://10.80.0.175:8000` |
 
 ### Karşılaşılan Sorunlar ve Çözümler
@@ -522,3 +526,5 @@ du -sh /home/canerkulac/CANER/*
 | `build_vector_stores` boş dönüyor | Collection nesneleri dict'e eklenmemiş | `collections[doc_type] = collection` satırı eklendi |
 | "Veritabanı hazır değil" hatası | 4 worker, sadece 1'inde rebuild | `workers=1` yapıldı |
 | `load_existing_indices` eşleşmiyor | ChromaDB API değişikliği (string vs obje) | Key matching mantığı düzeltildi |
+| CUDA out of memory | `workers=4` ile 4 process GPU paylaşıyor | `workers=1` ile tek process, ~2.7 GB VRAM |
+| "body stream already read" | Frontend'de Response iki kez okunuyor | `r.text()` ile tek okuma, `JSON.parse()` ile parse |
